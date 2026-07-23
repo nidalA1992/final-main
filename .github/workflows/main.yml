@@ -1,0 +1,49 @@
+name: golang-final-main
+
+on: push
+
+jobs:
+  
+  test:
+    runs-on: ubuntu-latest
+    container: golang:1.25.4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: run unit tests
+        run:   GOOS=linux GOOARH=amd64 go test
+
+      - name: run vet 
+        run: go vet ./...
+  
+  deploy:
+    name: push docker image to docker hub
+    runs-on: ubuntu-latest
+    needs: test
+    if: startsWith(github.ref, 'refs/tags')
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: set up docker buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: login in to docker hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_ACCESS_TOKEN }}
+          
+      - name: extract metadata (tags, labels) for docker
+        id: meta
+        uses: docker/metadata-action@v5.5.1
+        with:
+          images: nidala1992/final-main
+
+      - name: build and push docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
